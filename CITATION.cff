@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+message: "If you reference this security note or verification code, please cite it as below."
+title: "Security of secp256k1 and the 2^83 Question: Why Bitcoin Is Safe and When Auxiliary Reductions Apply"
+type: software
+authors:
+  - family-names: "McKnight"
+    given-names: "Richard R."
+repository-code: "https://github.com/ricmk/secp256k1-2pow83"
+url: "https://github.com/ricmk/secp256k1-2pow83/blob/main/secp256k1_2pow83_security_note.pdf"
+date-released: "2026-12-06"
+keywords:
+  - secp256k1
+  - discrete-logarithm
+  - elliptic-curve-cryptography
+  - bitcoin
+  - cheon-algorithm
+  - static-diffie-hellman
+  - glv-endomorphism
+preferred-citation:
+  type: report
+  title: "Security of secp256k1 and the 2^83 Question: Why Bitcoin Is Safe and When Auxiliary Reductions Apply"
+  authors:
+    - family-names: "McKnight"
+      given-names: "Richard R."
+  year: 2026
+  month: 12
+  url: "https://github.com/ricmk/secp256k1-2pow83/blob/main/secp256k1_2pow83_security_note.pdf"
