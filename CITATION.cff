@@ -2,9 +2,10 @@ cff-version: 1.2.0
 message: "If you reference this security note or verification code, please cite it as below."
 title: "Security of secp256k1 and the 2^83 Question: Why Bitcoin Is Safe and When Auxiliary Reductions Apply"
 type: software
+license: MIT
 authors:
   - family-names: "McKnight"
-    given-names: "Richard R."
+    given-names: "Richard Rex"
 repository-code: "https://github.com/ricmk/secp256k1-2pow83"
 url: "https://github.com/ricmk/secp256k1-2pow83/blob/main/secp256k1_2pow83_security_note.pdf"
 date-released: "2026-12-06"
@@ -21,7 +22,7 @@ preferred-citation:
   title: "Security of secp256k1 and the 2^83 Question: Why Bitcoin Is Safe and When Auxiliary Reductions Apply"
   authors:
     - family-names: "McKnight"
-      given-names: "Richard R."
+      given-names: "Richard Rex"
   year: 2026
   month: 12
   url: "https://github.com/ricmk/secp256k1-2pow83/blob/main/secp256k1_2pow83_security_note.pdf"

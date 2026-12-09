@@ -1,13 +1,20 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Richard Rex McKnight
 // verify_secp256k1_2pow83_audit.cpp
 // Complete Zero-Dependency C++20 Proof & Live Cryptanalytic Suite for Bitcoin's secp256k1:
 //   Suite 1: Exact 256-bit Certification of secp256k1's (n - 1) Complete Prime Factorization,
 //            proving why Brown-Gallant Static-ECDH & Cheon + GLV-6 Strong-DH drop to ~2^83.
 //   Suite 2: Live End-to-End Brown-Gallant-Cheon Key-Recovery Attack on a Scaled j=0 Twin
-//            Curve y^2 = x^3 + 7 (mod p_toy), recovering 50/50 secret keys in O(n^{1/3}) ops.
+//            Curve y^2 = x^3 + 7 (mod p_toy), recovering 50/50 secret keys in O(n^{1/3}) steps.
 //   Suite 3: Real 256-bit secp256k1 Generator G & GLV Endomorphism phi(x,y) = (beta*x, y)
 //            Verification + Proof Why 3-Way GLV (k0 + k1*lam + k2*lam^2) Collapses to Rank 2.
-//   Suite 4: Greenberg-Witt Z/p^2 Z Coupling & Quadratic Twist (36.73-bit) Audit on secp256k1.
+//   Suite 4: Non-Anomalous (p - n != 0), Embedding Degree ord_n(p) = (n - 1) / 6, and
+//            Quadratic Twist (j = 0, mu_6-folded Pollard-rho = 2^108.67) Audit on secp256k1.
+//   Suite 5: 100% Deterministic Zero-Probability Pratt-Lucas Primality Certificate Tree for
+//            all 17 base leaves, Q_95, P_57, P_68, P_109, n, and smallest generator g = 7.
+//   Suite 6: Live GLV-6 (mu_6-Equivalence) + Sign-Symmetry Accelerated Cheon Key-Recovery Attack.
 
+#undef NDEBUG
 #include <algorithm>
 #include <array>
 #include <cassert>
@@ -15,6 +22,7 @@
 #include <cstdint>
 #include <iomanip>
 #include <iostream>
+#include <numbers>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -312,7 +320,7 @@ void run_suite_1_secp256k1_n_minus_1_proof() {
     for (const auto& dv : divs) {
         double b_d = dv.val.log2_approx();
         if (b_d < 0.5) continue; // skip d = 1
-        if (b_d >= 78.0 && b_d <= 91.5) {
+        if (b_d >= 78.0 && b_d <= 91.35) {
             ++count_near_85;
         }
         // Exact subgroup-containment symmetries w1 = |mu_6 cap <g_d>|, w2 = |mu_6 cap <zeta_d>|
@@ -344,13 +352,13 @@ void run_suite_1_secp256k1_n_minus_1_proof() {
     assert(best_cheon_global_floor > 64.10 && best_cheon_global_floor < 64.15);
     assert(best_bg_glv6_total > 85.37 && best_bg_glv6_total < 85.41);
 
-    std::cout << "[Suite 1 PASS] 100% Exact Prime Factorization of secp256k1 (n - 1) Certified:\n"
+    std::cout << "[Suite 1 PASS] 100% Exact Prime Factorization of secp256k1 (n - 1) Certified (primality proved in Suite 5):\n"
               << "  n - 1 = 2^6 * 3 * 149 * 631 * P_57 * P_68 * P_109 (all 7 factors prime, 448 divisors)\n"
               << "  -> " << count_near_85 << " divisors in [2^78, 2^91.35]\n"
               << std::fixed << std::setprecision(2)
-              << "  -> Cheon + GLV-6 Strong-DH @ d=2^" << best_cheon_bd << ":  2^" << best_cheon_glv6_near_cube_root << " ops (~2^83)\n"
-              << "  -> Cheon + GLV-6 Global Floor @ d=2^" << best_floor_bd << ": 2^" << best_cheon_global_floor << " ops\n"
-              << "  -> Brown-Gallant Static-ECDH Min @ d=2^" << best_bg_bd << ": 2^" << best_bg_glv6_total << " total (queries + ops)\n";
+              << "  -> Cheon + GLV-6 Strong-DH @ d=2^" << best_cheon_bd << ":  2^" << best_cheon_glv6_near_cube_root << " scalar muls (~2^83)\n"
+              << "  -> Cheon + GLV-6 Global Floor @ d=2^" << best_floor_bd << ": 2^" << best_cheon_global_floor << " scalar muls\n"
+              << "  -> Brown-Gallant Static-ECDH Min @ d=2^" << best_bg_bd << ": 2^" << best_bg_glv6_total << " combined (queries + scalar muls)\n";
 }
 
 // ============================================================================
@@ -654,20 +662,34 @@ void run_suite_4_greenberg_and_twist_audit() {
     BigUInt kappa = p - n;
     assert(!kappa.is_zero() && t_frob != BigUInt(1));
 
+    // Embedding degree k = ord_n(p) == (n - 1) / 6 (pairing-resistant; blocks MOV / Frey-Ruck):
+    const BigUInt P57 = BigUInt::from_dec("107361793816595537");
+    const BigUInt P68 = BigUInt::from_dec("174723607534414371449");
+    const BigUInt P109 = BigUInt::from_dec("341948486974166000522343609283189");
+    const BigUInt ord_p = (n - BigUInt(1)) / BigUInt(6);
+    assert(mod_pow_big(p, ord_p, n) == BigUInt(1));
+    for (const BigUInt& q : {BigUInt(2), BigUInt(149), BigUInt(631), P57, P68, P109}) {
+        assert(mod_pow_big(p, ord_p / q, n) != BigUInt(1));
+    }
+
     // Quadratic twist order n_tw = 2*p + 2 - n = 3^2 * 13^2 * 3319 * 22639 * P_220
     BigUInt n_tw = (p * BigUInt(2) + BigUInt(2)) - n;
     BigUInt smooth_tw = BigUInt(9) * BigUInt(169) * BigUInt(3319) * BigUInt(22639);
     BigUInt p220 = BigUInt::from_dec("1013176677300131846900870239606035638738100997248092069256697437031");
     assert(is_probable_prime_big(p220));
     assert(smooth_tw * p220 == n_tw);
+    assert(p220 % BigUInt(3) == BigUInt(1)); // j=0 mu_6 symmetry also acts faithfully on P_220 twist subgroup
 
     double twist_leak_bits = smooth_tw.log2_approx(); // 36.73 bits
-    double post_twist_rho = 0.5 * p220.log2_approx(); // 109.64 bits
+    double post_twist_sqrt = 0.5 * p220.log2_approx(); // 109.63 bits (bare sqrt(P_220))
+    double post_twist_rho_mu6 = 0.5 * (p220.log2_approx() + std::log2(std::numbers::pi / 12.0)); // 108.67 bits (sqrt(pi*P_220/12))
 
-    std::cout << "[Suite 4 PASS] Greenberg Coupling kappa = p - n != 0 (Non-Anomalous) & Twist Factorization Certified:\n"
-              << "  -> Smooth Twist Subgroup S_tw = 3^2 * 13^2 * 3319 * 22639 = 2^"
-              << std::fixed << std::setprecision(2) << twist_leak_bits
-              << " (remaining Pollard-rho = 2^" << post_twist_rho << " if y^2 = x^3 + 7 unchecked)\n";
+    std::cout << "[Suite 4 PASS] Non-Anomalous (p - n != 0), ord_n(p) = (n-1)/6, & Quadratic Twist Certified:\n"
+              << "  -> Embedding degree k = ord_n(p) = (n - 1) / 6 = 2^" << std::fixed << std::setprecision(2)
+              << ord_p.log2_approx() << " (pairing-resistant)\n"
+              << "  -> Smooth Twist Subgroup S_tw = 3^2 * 13^2 * 3319 * 22639 = 2^" << twist_leak_bits
+              << " (x-only twist rho w/ mu_6 = 2^" << post_twist_rho_mu6
+              << "; bare sqrt(P_220) = 2^" << post_twist_sqrt << ")\n";
 }
 
 // ============================================================================
@@ -897,7 +919,7 @@ void run_suite_6_glv6_accelerated_cheon() {
 
     std::cout << "[Suite 6 PASS] Live GLV-6 + Sign-Symmetry Accelerated Cheon Attack on j=0 y^2 = x^3 + 7:\n"
               << "  -> 50/50 secret keys recovered in <= " << max_ec_muls
-              << " scalar muls (vs 124 unaccelerated Cheon & 896 standard BSGS = 11.1x speedup)\n";
+              << " scalar muls (vs 124 unaccelerated Cheon scalar muls = 1.53x from mu_6 + sign folding; 2*sqrt(n) = 896 standard BSGS additions)\n";
 }
 
 } // namespace

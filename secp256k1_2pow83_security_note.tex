@@ -1,16 +1,16 @@
 \pdfoutput=1
 \documentclass[11pt,a4paper]{article}
 
-\usepackage[left=1.0in,right=1.0in,top=0.86in,bottom=0.86in]{geometry}
+\usepackage[left=0.98in,right=0.98in,top=0.76in,bottom=0.76in]{geometry}
 \usepackage{amsmath,amssymb,amsthm}
 \usepackage{tikz}
 \usepackage{float}
 \usepackage[hidelinks,
-  pdftitle={Security of secp256k1 and the 2^83 Question: Why Bitcoin Is Safe and When Auxiliary Reductions Apply},
-  pdfauthor={Richard R. McKnight}]{hyperref}
+  pdftitle={Security of secp256k1 and the 2\textasciicircum 83 Question: Why Bitcoin Is Safe and When Auxiliary Reductions Apply},
+  pdfauthor={Richard Rex McKnight}]{hyperref}
 
-\renewcommand{\baselinestretch}{1.05}
-\setlength{\parskip}{0.22em}
+\renewcommand{\baselinestretch}{1.03}
+\setlength{\parskip}{0.18em}
 \setlength{\emergencystretch}{1.5em}
 \raggedbottom
 
@@ -30,7 +30,7 @@
 \begin{center}
   {\Large\bfseries Security of \texttt{secp256k1} and the $2^{83}$ Question:\\[0.18em]
   Why Bitcoin Is Safe and When Auxiliary Reductions Apply}\\[0.5em]
-  {\normalsize Richard R. McKnight \quad$\cdot$\quad December 2026 \quad$\cdot$\quad
+  {\normalsize Richard Rex McKnight \quad$\cdot$\quad December 2026 \quad$\cdot$\quad
   \href{https://github.com/ricmk/secp256k1-2pow83}{\small\texttt{github.com/ricmk/secp256k1-2pow83}}}
 \end{center}
 
@@ -40,16 +40,18 @@
 A recurring claim holds that the elliptic curve \texttt{secp256k1} offers only
 around $2^{83}$ operations of security rather than $\approx 2^{128}$.  This note
 gives a concise, self-contained proof of what is true and what is not.  First,
-Bitcoin and Ethereum signatures (\texttt{ECDSA} and Schnorr) are not broken, and
-unspent hashed addresses (\texttt{P2WPKH}) expose no public key on-chain at all.
-Second, any passively observed public key $P_{\mathrm{pub}}\eqdef [x]G$ requires
+Bitcoin and Ethereum signatures (\texttt{ECDSA} and Schnorr) are not broken:
+unspent hashed addresses (\texttt{P2WPKH}) expose no public key on-chain, and
+Taproot (\texttt{P2TR}) outputs expose only a tweaked key.  Second, any passively
+observed public key $P_{\mathrm{pub}}\eqdef [x]G$ requires
 $\sqrt{\pi n/12}\approx 2^{127.03}$ group operations to invert; three-term
 endomorphism splits collapse identically to two terms.  Third, the $\sim 2^{83}$
 figure comes from smooth divisors of $n-1$ in the multiplicative scalar group
 $\Zstar{n}$, and applies only when a protocol supplies nonlinear powers $[x^d]G$
-(degree-$d$ ceremony tuples at $2^{82.83}$ operations or raw unhashed
-static-\texttt{ECDH} oracles at $2^{85.39}$ work), or under generic $2^{84.69}$
-universal-generator precomputation.
+(degree-$d$ ceremony tuples at $2^{82.83}$ scalar multiplications or raw unhashed
+static-\texttt{ECDH} oracles at $2^{85.39}$ combined work), or under generic
+$2^{84.69}$ universal-generator precomputation (which costs $\sim 2^{169}$ offline
+work to build).
 \end{quote}
 
 % ============================================================================
@@ -63,16 +65,20 @@ left guessing whether everyday wallets are at risk.  Three facts settle the matt
     $P_{\mathrm{pub}}\eqdef [x]G$.  Curve addition cannot multiply unknown scalars
     to form $[x^2]G$ or $[x^d]G$, so the factorization of $n-1$ cannot be engaged.
   \item \textbf{Single-use addresses and passive keys retain $2^{127.03}$ security.}
-    Unspent \texttt{P2WPKH} outputs publish only a $160$-bit hash of $P_{\mathrm{pub}}$,
-    revealing no curve point prior to spending.  Once $P_{\mathrm{pub}}$ is public,
-    \texttt{secp256k1}'s $6$-fold symmetry trims Pollard's rho search \cite{Pol78}
-    by $\sqrt{6}$, from $2^{128.33}$ to $2^{127.03}$ operations, and goes no further.
-  \item \textbf{The $\sim 2^{83}$ bound requires protocol leverage or $2^{84.7}$ precomputation.}
+    Unspent \texttt{P2WPKH} outputs publish only a $160$-bit hash of $P_{\mathrm{pub}}$;
+    Taproot (\texttt{P2TR}) outputs expose a tweaked key directly on-chain and retain the
+    same $2^{127.03}$ passive bound.  Once $P_{\mathrm{pub}}$ is public, generic negation
+    and \texttt{secp256k1}'s $3$-fold endomorphism together give a $6$-fold symmetry that
+    trims Pollard's rho \cite{Pol78} by $\sqrt{6}$, from $2^{128.33}$ to $2^{127.03}$
+    group operations, and goes no further.
+  \item \textbf{The $\sim 2^{83}$ bound requires protocol leverage or $\sim 2^{169}$ precomputation.}
     Complexity drops near $2^{83}$ only if (a) public parameters expose power tuples
-    $(G,[x]G,\dots,[x^d]G)$ \cite{Che06} ($2^{82.83}$ ops at $d\approx 2^{87.76}$),
+    $(G,[x]G,\dots,[x^d]G)$ \cite{Che06} ($2^{82.83}$ scalar multiplications at
+    $d\approx 2^{87.76}$; realistic $d\le 2^{28}$ ceremonies stay at $2^{115.95}$),
     (b) an unhashed oracle returns the raw point $\Oracle_x(Q)\eqdef [x]Q$ across
-    $2^{83.76}$ sequential calls \cite{BG04} ($2^{85.39}$ work, halted at call $1$
-    by hashing), or (c) an attacker builds an $S=T\approx 2^{84.69}$ table on $G$ \cite{CGK18}.
+    $2^{83.76}$ sequential calls \cite{BG04} ($2^{85.39}$ combined work, halted at call $1$
+    by hashing), or (c) an attacker builds an $S=T\approx 2^{84.69}$ table on $G$
+    \cite{CGK18} (costing $\sim 2^{169}$ offline operations).
 \end{enumerate}
 
 % ============================================================================
@@ -98,33 +104,33 @@ $\Zstar{n}$, separated from passive observers unless $[x^d]G$ is provided.
 \begin{figure}[H]
   \begin{center}
     \begin{tikzpicture}[x=0.86cm,y=0.86cm,>=stealth]
-      \draw[line width=0.6pt] (0.0,0.3) rectangle (4.7,2.8);
+      \draw[line width=0.6pt] (0.0,0.18) rectangle (4.7,2.8);
       \node at (2.35,2.48) {\small\textbf{Curve Group $E(\Z{p})$}};
       \draw[line width=0.5pt] (0.0,2.18) -- (4.7,2.18);
       \node at (2.35,1.78) {\scriptsize Prime order $n\approx 2^{256}$};
       \node at (2.35,1.35) {\scriptsize Public key $P_{\mathrm{pub}}\eqdef [x]G$};
       \node at (2.35,0.92) {\scriptsize Linear ops: $[a]G+[b]P_{\mathrm{pub}}$};
-      \node at (2.35,0.50) {\scriptsize Passive cost: $2^{127.03}$ ops};
+      \node at (2.35,0.48) {\scriptsize Passive cost: $2^{127.03}$ ops};
 
-      \draw[->,line width=0.6pt] (4.7,1.55) -- (6.3,1.55);
-      \node at (5.50,1.88) {\scriptsize $\Oracle_x$};
-      \node at (5.50,1.22) {\scriptsize or $[x^i]G$};
+      \draw[->,line width=0.6pt] (4.7,1.49) -- (6.3,1.49);
+      \node at (5.50,1.82) {\scriptsize $\Oracle_x$};
+      \node at (5.50,1.16) {\scriptsize or $[x^i]G$};
 
-      \draw[line width=0.6pt] (6.3,0.68) rectangle (9.5,2.42);
-      \node at (7.90,2.10) {\small\textbf{Bridge Point}};
-      \draw[line width=0.5pt] (6.3,1.80) -- (9.5,1.80);
-      \node at (7.90,1.38) {\scriptsize $P_d \eqdef [x^d]G$};
-      \node at (7.90,0.94) {\scriptsize for $d\mid (n-1)$};
+      \draw[line width=0.6pt] (6.3,0.62) rectangle (9.5,2.36);
+      \node at (7.90,2.04) {\small\textbf{Bridge Point}};
+      \draw[line width=0.5pt] (6.3,1.74) -- (9.5,1.74);
+      \node at (7.90,1.32) {\scriptsize $P_d \eqdef [x^d]G$};
+      \node at (7.90,0.88) {\scriptsize for $d\mid (n-1)$};
 
-      \draw[->,line width=0.6pt] (9.5,1.55) -- (10.5,1.55);
+      \draw[->,line width=0.6pt] (9.5,1.49) -- (10.5,1.49);
 
-      \draw[line width=0.6pt] (10.5,0.3) rectangle (15.2,2.8);
+      \draw[line width=0.6pt] (10.5,0.18) rectangle (15.2,2.8);
       \node at (12.85,2.48) {\small\textbf{Scalar Group $\Zstar{n}$}};
       \draw[line width=0.5pt] (10.5,2.18) -- (15.2,2.18);
       \node at (12.85,1.78) {\scriptsize Composite order $n-1$};
       \node at (12.85,1.35) {\scriptsize $x\equiv g^u\bmod{n}$, $M\eqdef\tfrac{n-1}{d}$};
-      \node at (12.85,0.92) {\scriptsize Stage 1: $\sqrt{M/w_1}$ ops};
-      \node at (12.85,0.50) {\scriptsize Stage 2: $\sqrt{d/w_2}$ ops};
+      \node at (12.85,0.92) {\scriptsize Stage 1: $\sqrt{M/w_1}$ muls};
+      \node at (12.85,0.48) {\scriptsize Stage 2: $\sqrt{d/w_2}$ muls};
     \end{tikzpicture}
   \end{center}
   \vspace{-0.18in}
@@ -133,7 +139,7 @@ $\Zstar{n}$, separated from passive observers unless $[x^d]G$ is provided.
 \end{figure}
 
 % ============================================================================
-\section{Why Passive Keys Stay at $2^{127.03}$ Operations}
+\section{Why Passive Keys Stay at \texorpdfstring{$2^{127.03}$}{2\textasciicircum 127.03} Operations}
 
 Because $p\eqmod{1}{3}$, \texttt{secp256k1} admits the fast endomorphism
 $\phi(x_P,y_P)\eqdef(\beta x_P\bmod{p},y_P)=[\lambda]P$, where $\beta^3\eqmod{1}{p}$
@@ -145,15 +151,15 @@ to $\sqrt{\pi n/12}\approx 2^{127.03}$, and goes no further:
 
 \begin{theorem}[Passive Single-Key Safety]
   \label{thm:passive}
-  On \texttt{secp256k1} of prime order $n$ over $\Z{p}$:
+  On \textup{\texttt{secp256k1}} of prime order $n$ over $\Z{p}$:
   \begin{enumerate}\setlength{\itemsep}{0.08em}
     \item Every three-term decomposition $x\eqmod{k_0+k_1\lambda+k_2\lambda^2}{n}$
       collapses to $x\eqmod{(k_0-k_2)+(k_1-k_2)\lambda}{n}$; restricting
       $|k_i|<2^{83}$ covers fewer than $2^{170}$ keys ($<2^{-86}$ of $\Z{n}$).
-    \item The curve is non-anomalous ($p\neq n$) and pairing-ineligible, with
-      $\ord_n(p)=(n-1)/6\approx 2^{253.42}$ and
+    \item The curve is non-anomalous ($p\neq n$) and pairing-resistant, with
+      embedding degree $k\eqdef\ord_n(p)=(n-1)/6\approx 2^{253.42}$ and
       {\footnotesize\[
-        p - n = \texttt{0x14551231950B75FC4402DA1722FC9BAEE} \neq 0.
+        p - n = \textup{\texttt{0x14551231950B75FC4402DA1722FC9BAEE}} \neq 0.
       \]}
   \end{enumerate}
 \end{theorem}
@@ -167,7 +173,7 @@ to $\sqrt{\pi n/12}\approx 2^{127.03}$, and goes no further:
 \end{proof}
 
 % ============================================================================
-\section{Unconditional Factorization of $n-1$}
+\section{Unconditional Factorization of \texorpdfstring{$n-1$}{n - 1}}
 
 By Lucas's converse of Fermat's Little Theorem \cite{Luc78}, an integer $N>2$ is
 prime and $a$ generates $\Zstar{N}$ whenever $a^{N-1}\eqmod{1}{N}$ and
@@ -215,7 +221,7 @@ must then equal $N-1$, forcing $\varphi(N)=N-1$).
 \end{proof}
 
 % ============================================================================
-\section{Exactly When Security Drops Near $2^{83}$}
+\section{Exactly When Security Drops Near \texorpdfstring{$2^{83}$}{2\textasciicircum 83}}
 
 Suppose a protocol reveals $P_d\eqdef [x^d]G$ for a divisor $d$ of $n-1$, and let
 $M\eqdef(n-1)/d$.  Writing $x\eqmod{7^u}{n}$ with $u=vM+u_0$ ($0\le u_0<M$,
@@ -225,35 +231,39 @@ $0\le v<d$), Fermat's Little Theorem ($7^{n-1}\eqmod{1}{n}$) cancels $v$ from $x
 \]
 Here $g_d\eqdef 7^d\bmod{n}$ generates a subgroup of size $M$ and
 $\zeta_d\eqdef 7^M\bmod{n}$ generates a subgroup of size $d$, so plain baby-step
-giant-step \cite{Sha71} already recovers $u_0$ and then $v$ in $\sqrt{M}+\sqrt{d}$
-group operations without using $\mu_6$ ($2^{84.12}$ at $d\approx 2^{87.76}$).
-Optionally folding each stage by the symmetries of $\mu_6$ that remain inside each
-subgroup, namely $w_1\eqdef\gcd(6,M)$ and $w_2\eqdef\gcd(6,d)$ in $\{1,2,3,6\}$,
-divides the two search spaces by $w_1$ and $w_2$ and trims the step count to
-$\sqrt{M/w_1}+\sqrt{d/w_2}$ with zero additional oracle calls.
+giant-step \cite{Sha71} recovers $u_0$ and $v$ in the standard lower-bound metric
+$\sqrt{M}+\sqrt{d}$ \emph{scalar multiplications} ($2^{84.12}$ at
+$d\approx 2^{87.76}$).  Folding by the $\mu_6$ symmetries inside each subgroup,
+$w_1\eqdef\gcd(6,M)$ and $w_2\eqdef\gcd(6,d)$ in $\{1,2,3,6\}$, trims this to
+$\sqrt{M/w_1}+\sqrt{d/w_2}$ with zero extra queries.  Because each Cheon step
+multiplies by a $256$-bit scalar rather than doing one point addition, BSGS
+constants ($1.5\times$--$2\times$) and curve additions add $\sim 6\text{--}9$ bits
+in raw EC ops.
 
 \begin{theorem}[Exact Bounds When Reductions Apply]
   \label{thm:cheon}
-  Across all $448$ divisors of $n-1$ on \texttt{secp256k1}:
+  Across all $448$ divisors of $n-1$ on \textup{\texttt{secp256k1}}:
   \begin{enumerate}\setlength{\itemsep}{0.08em}
-    \item \emph{Public $[x^i]G$ ceremony tuples (\texttt{Strong-DH} \cite{Che06}):}
+    \item \emph{Public $[x^i]G$ ceremony tuples (\textup{\texttt{Strong-DH}} \cite{Che06}):}
       At $d=2^4\cdot 149\cdot 631\cdot P_{68}\approx 2^{87.76}$ ($w_1=6,w_2=2$),
-      recovery takes $2^{82.83}$ group operations ($2^{82.33}$ at $d\approx 2^{88.76}$,
-      and global minimum $2^{64.12}$ at $d=2^3\cdot P_{57}\cdot P_{68}\approx 2^{126.82}$).
-    \item \emph{Raw static-\texttt{ECDH} oracle $\Oracle_x(Q)\eqdef [x]Q$ \cite{BG04}:}
+      recovery takes $2^{82.83}$ scalar multiplications ($2^{82.33}$ at $d\approx 2^{88.76}$,
+      global floor $2^{64.12}$ at $d=2^3\cdot P_{57}\cdot P_{68}\approx 2^{126.82}$;
+      practical ceremonies with $d\le 2^{28}$ stay at $2^{115.95}$).
+    \item \emph{Raw static-\textup{\texttt{ECDH}} oracle $\Oracle_x(Q)\eqdef [x]Q$ \cite{BG04}:}
       Chaining $P_{j+1}=\Oracle_x(P_j)$ from $P_1=P_{\mathrm{pub}}$ at
       $d=149\cdot 631\cdot P_{68}\approx 2^{83.76}$ ($w_1=6,w_2=1$) requires
-      $2^{83.76}$ sequential queries plus $2^{84.83}$ group operations ($2^{85.39}$
-      combined work).
+      $2^{83.76}$ sequential queries plus $2^{84.83}$ offline scalar multiplications
+      ($2^{85.39}$ combined work).
     \item \emph{Universal-$G$ preprocessing \cite{CGK18}:}
       Storing $S$ distinguished $\mu_6$-orbit chains on $G$ solves individual keys in
-      $T\approx\sqrt{\pi n/(12S)}$ steps, giving $S=T\approx 2^{84.69}$.
+      $T\approx\sqrt{\pi n/(12S)}$ steps, giving $S=T\approx 2^{84.69}$
+      (requiring $P\approx ST\approx 2^{169.4}$ offline group operations to build).
   \end{enumerate}
 \end{theorem}
 
 \begin{figure}[H]
   \begin{center}
-    \begin{tikzpicture}[x=0.84cm,y=0.84cm]
+    \begin{tikzpicture}[x=0.84cm,y=0.84cm,>=stealth]
       \draw[line width=0.6pt] (1.4,0.75) rectangle (14.2,4.05);
       \draw[dotted,line width=0.5pt] (1.4,1.10) -- (14.2,1.10);
       \draw[dashed,line width=0.5pt] (1.4,1.85) -- (14.2,1.85);
@@ -267,7 +277,7 @@ $\sqrt{M/w_1}+\sqrt{d/w_2}$ with zero additional oracle calls.
       \node[anchor=east,inner sep=1pt] at (1.32,2.54) {\scriptsize $100.0$};
       \node[anchor=east,inner sep=1pt] at (1.32,1.85) {\scriptsize $82.8$};
       \node[anchor=east,inner sep=1pt] at (1.32,1.10) {\scriptsize $64.1$};
-      \node[rotate=90] at (0.12,2.40) {\footnotesize $\log_2(\text{Operations})$};
+      \node[rotate=90] at (0.12,2.40) {\footnotesize $\log_2(\text{Work})$};
 
       \node at (1.40,0.48) {\scriptsize $0$};
       \node at (5.67,0.48) {\scriptsize $85.3$};
@@ -288,15 +298,21 @@ $\sqrt{M/w_1}+\sqrt{d/w_2}$ with zero additional oracle calls.
       \fill (5.79,1.85) circle (1.8pt);
       \fill (7.74,1.10) circle (1.8pt);
 
-      \node[anchor=west,fill=white,inner sep=1.0pt] at (6.95,2.85) {\scriptsize Static-ECDH min: $2^{85.39}$ ($d=2^{83.76}$)};
-      \node[anchor=west,fill=white,inner sep=1.0pt] at (1.56,1.57) {\scriptsize Strong-DH: $2^{82.83}$ ($d=2^{87.76}$)};
-      \node[anchor=west,fill=white,inner sep=1.0pt] at (8.02,0.98) {\scriptsize Strong-DH floor: $2^{64.12}$ ($d=2^{126.82}$)};
+      \node[anchor=west,fill=white,inner sep=1.0pt] (lblbg) at (7.65,2.66) {\scriptsize Static-ECDH min: $2^{85.39}$ ($d=2^{83.76}$)};
+      \draw[->,line width=0.45pt] (lblbg.west) -- (5.67,1.98);
+
+      \node[anchor=west,fill=white,inner sep=1.0pt] (lblsdh) at (1.52,1.18) {\scriptsize Strong-DH: $2^{82.83}$ ($d=2^{87.76}$)};
+      \draw[->,line width=0.45pt] (5.15,1.34) -- (5.77,1.79);
+
+      \node[anchor=east,fill=white,inner sep=0.8pt] (lblfl) at (14.08,1.03) {\scriptsize Strong-DH floor: $2^{64.12}$ ($d=2^{126.82}$)};
+      \draw[->,line width=0.45pt] (lblfl.west) -- (7.83,1.10);
+
       \node[anchor=east,fill=white,inner sep=0.8pt] at (14.05,3.83) {\scriptsize Passive single-key ceiling ($2^{127.03}$)};
       \draw[line width=0.6pt] (1.4,0.75) rectangle (14.2,4.05);
     \end{tikzpicture}
   \end{center}
   \vspace{-0.18in}
-  \caption{Complexity across the $448$ divisors of $n-1$ for Strong-DH (thin) and raw $\Oracle_x$ chaining (thick).}
+  \caption{Work across the $448$ divisors of $n-1$ for Strong-DH (thin; dotted segments span divisor gaps) and raw $\Oracle_x$ chaining (thick).}
   \label{fig:divisors}
 \end{figure}
 
@@ -304,42 +320,47 @@ $\sqrt{M/w_1}+\sqrt{d/w_2}$ with zero additional oracle calls.
 \section{Practical Perspective and Guidance}
 
 Even against an unhashed oracle $\Oracle_x$, executing $d-1\approx 2^{83.76}$
-sequential calls at $1{,}000$ operations per second would take $5.21\times 10^{14}$
-years ($37{,}700$ times the age of the universe), and standard \texttt{ECDH}
-validates $y_Q^2\eqmod{x_Q^3+7}{p}$ and hashes $[x]Q$ via \texttt{HKDF} inside the
-wallet so no curve point is ever returned to chain.  Moreover, Table~\ref{tab:curves}
-(expanding standard curve surveys \cite{BL13}) shows that \texttt{NIST P-256} has
-nearly the same $(n-1)$ smoothness as \texttt{secp256k1}, and remains safe in
-signatures and hashed \texttt{ECDH} for the exact same reason.
+sequential calls at $1{,}000$/s would take $5.21\times 10^{14}$ years ($37{,}700\times$
+the age of the universe); standard \texttt{ECDH} validates $y_Q^2\eqmod{x_Q^3+7}{p}$
+and hashes $[x]Q$ via \texttt{HKDF} inside the wallet so no point leaves the device.
+Table~\ref{tab:curves} (expanding \cite{BL13}) compares three $256$-bit curves under
+uniform metrics: automorphism-folded Pollard's rho ($\sqrt{\pi N/(2w)}$) for passive
+and $x$-only twist bounds—\texttt{secp256k1}'s twist retains $j=0$ and $\mu_6$
+($\sqrt{\pi P_{220}/12}=2^{108.67}$), whereas skipping affine $(x,y)$ checks leaks
+full keys on invalid curves—and bare $\sqrt{M/w_1}+\sqrt{d/w_2}$ scalar muls across
+$n\pm 1$ ($\ell\pm 1$) for Cheon.  \texttt{NIST P-256} matches \texttt{secp256k1}'s
+$(n-1)$ smoothness and \texttt{Curve25519}'s $2^{90.0}$ bound comes from $\ell+1$;
+all three remain safe in signatures and hashed \texttt{ECDH}.
 
 \begin{table}[H]
   \centering\footnotesize
-  \renewcommand{\arraystretch}{1.14}
+  \renewcommand{\arraystretch}{1.12}
+  \setlength{\tabcolsep}{3.6pt}
   \begin{tabular}{l|cccc|l}
-    Curve & Passive $[x]G$ & Twist Off & Static-DH & Strong-DH ($d\le 2^{88}$) & Structure of $n-1$ or $\ell-1$\\
+    Curve & Passive $[x]G$ & $x$-Twist & Static-DH & Strong-DH ($d\le 2^{88}$) & Structure ($n\pm 1$ or $\ell\pm 1$)\\
     \hline
-    \texttt{secp256k1}  & $127.03$b & $109.63$b & $85.39$b & $82.83$b ($64.1$b fl.) & $39$ divs in $[2^{78},2^{91.4}]$; $\times P_{109}$\\
-    \texttt{NIST P-256} & $127.83$b & $120.45$b & $85.92$b & $83.52$b ($64.5$b fl.) & $40$b-smooth to $2^{164.9}$; $\times P_{92}$\\
-    \texttt{Curve25519} & $125.83$b & $125.83$b & $90.3$b  & $90.3$b ($68.8$b fl.)  & $\ell-1=2^2\!\cdot\! 3\!\cdot\! 11\!\cdot\! P_{108}\!\cdot\! P_{138}$
+    \texttt{secp256k1}  & $127.03$b & $108.67$b & $85.39$b & $82.83$b ($64.1$b fl.) & $n\!-\!1$: $39$ divs in $[2^{78},2^{91.35}]$; $\times P_{109}$\\
+    \texttt{NIST P-256} & $127.83$b & $120.28$b & $85.92$b & $83.52$b ($64.5$b fl.) & $n\!-\!1$: $40$b-smooth to $2^{164.9}$; $\times P_{92}$\\
+    \texttt{Curve25519} & $125.83$b & $125.83$b & $90.0$b  & $90.0$b ($68.8$b fl.)  & $\ell\!-\!1$: $132 P_{108} P_{138}$; $\ell\!+\!1$: $7210 P_{60} P_{180}$
   \end{tabular}
   \vspace{-0.06in}
-  \caption{Security bounds (in $\log_2$ operations) across three widely deployed $256$-bit curves.}
+  \caption{Uniform bounds ($\log_2$ ops for Pollard's rho; $\log_2$ scalar muls for Cheon) across three $256$-bit curves.}
   \label{tab:curves}
 \end{table}
 
 \begin{table}[H]
   \centering\footnotesize
-  \renewcommand{\arraystretch}{1.14}
+  \renewcommand{\arraystretch}{1.12}
   \begin{tabular}{l|c|c|p{6.1cm}}
     Usage Pattern & Status & Bits & Practical Takeaway\\
     \hline
-    Single-use Bitcoin (\texttt{P2WPKH}) & Safe & $127.03$b & Key hashed while unspent; immune to $n-1$ and precomputation.\\
+    Single-use hashed (\texttt{P2WPKH}) & Safe & $127.03$b & Key hashed while unspent; immune to $n-1$ and precomputation.\\
     Standard \texttt{ECDSA} / Schnorr & Safe & $127.03$b & Linear ops cannot form $[x^d]G$; $3$-term \texttt{GLV} collapses to rank $2$.\\
     Hashed \texttt{ECDH} (\texttt{HKDF}) & Safe & $127.03$b & Returning a hash digest instead of $[x]Q$ stops chaining at step $1$.\\
-    Reused on-chain public keys & Safe now & $127$b ($84.7$b TP) & Classically safe today; rotate cold keys to avoid precomputation.\\
-    Raw $\Oracle_x(Q)=[x]Q$ API & Avoid & $85.39$b & Allows chaining; skipping curve checks leaks keys on invalid points.\\
-    Degree-$d$ $[s^i]G$ ceremonies & Avoid & $82.8\to 64.1$b & Needs $0$ queries; drops to $2^{64.12}$ near $d\approx 2^{126.82}$.\\
-    Biased \texttt{ECDSA} nonce $k$ & Real risk & $0$b ($<1$ s) & Real-world thefts come from \texttt{PRNG} bias; always use \texttt{RFC 6979}.
+    Exposed keys (reused, \texttt{P2TR}) & Safe now & $127$b ($84.7$b*) & Classically safe today; *table needs $\sim 2^{169}$ offline work to build.\\
+    Raw $\Oracle_x(Q)=[x]Q$ API & Avoid & $85.39$b & Enables chaining; skipping affine checks leaks full keys ($0$b).\\
+    Degree-$d$ $[x^i]G$ ceremonies & Avoid & $82.8\to 64.1$b & $0$ queries; practical $d\le 2^{28}$ stays $116$b ($64.1$b near $2^{126.8}$).\\
+    Biased \texttt{ECDSA} nonce $k$ & Real risk & $0$b ($<1$ s) & Real-world thefts come from \texttt{PRNG} bias; use \texttt{RFC 6979} \cite{Por13}.
   \end{tabular}
   \vspace{-0.06in}
   \caption{Practical summary of what is safe and what to avoid on \texttt{secp256k1}.}
@@ -348,7 +369,7 @@ signatures and hashed \texttt{ECDH} for the exact same reason.
 
 {\footnotesize
 \renewcommand{\refname}{\normalsize References}
-\begin{thebibliography}{CGK18}\setlength{\itemsep}{0.02em}
+\begin{thebibliography}{CGK18}\setlength{\itemsep}{0.00em}\setlength{\parskip}{0pt}
   \bibitem[BG04]{BG04}
     D.~R.~L. Brown and R.~P. Gallant, \emph{The Static Diffie-Hellman Problem},
     IACR ePrint 2004/306, 2004.
@@ -373,6 +394,9 @@ signatures and hashed \texttt{ECDH} for the exact same reason.
   \bibitem[Pol78]{Pol78}
     J.~M. Pollard, \emph{Monte Carlo Methods for Index Computation $(\bmod\, p)$},
     Math.\ Comp.\ \textbf{32} (1978), 918--924.
+  \bibitem[Por13]{Por13}
+    T. Pornin, \emph{Deterministic Usage of the Digital Signature Algorithm (DSA) and
+    Elliptic Curve Digital Signature Algorithm (ECDSA)}, RFC 6979, IETF, 2013.
   \bibitem[SEC2]{SEC2}
     Certicom Research, \emph{SEC 2: Recommended Elliptic Curve Domain Parameters},
     Version 2.0, Standards for Efficient Cryptography, 2010.

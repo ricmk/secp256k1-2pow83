@@ -1,25 +1,37 @@
 # Security of `secp256k1` and the 2<sup>83</sup> Question
 
-**Author:** Richard R. McKnight  
+**Author:** Richard Rex McKnight  
 **Date:** December 2026  
 **Repository:** `https://github.com/ricmk/secp256k1-2pow83`  
-**Files:** [secp256k1_2pow83_security_note.pdf](./secp256k1_2pow83_security_note.pdf) (`4` pages) | [secp256k1_2pow83_security_note.tex](./secp256k1_2pow83_security_note.tex) | [verify_lucas.py](./verify_lucas.py) (`< 5 ms`) | [verify_secp256k1_2pow83_audit.cpp](./verify_secp256k1_2pow83_audit.cpp) (`6/6 PASS`)
+**Files:** [secp256k1_2pow83_security_note.pdf](./secp256k1_2pow83_security_note.pdf) (`4` pages) | [secp256k1_2pow83_security_note.tex](./secp256k1_2pow83_security_note.tex) | [verify_lucas.py](./verify_lucas.py) (`< 20 ms`, unconditional) | [verify_secp256k1_2pow83_audit.cpp](./verify_secp256k1_2pow83_audit.cpp) (`6/6 PASS`) | [LICENSE](./LICENSE)
+
+## Quick Verification
+
+```bash
+# 1. Unconditional Pratt-Lucas primality tree for n and all 7 factors of n-1 (~16 ms)
+python3 verify_lucas.py
+
+# 2. Full zero-dependency C++20 proof & live cryptanalytic suite (6/6 PASS, < 1 s)
+clang++ -std=c++20 -O2 verify_secp256k1_2pow83_audit.cpp -o verify_audit && ./verify_audit
+```
 
 ## Abstract
 
 A recurring claim holds that the elliptic curve `secp256k1` offers only around
 2<sup>83</sup> operations of security rather than ≈ 2<sup>128</sup>. This note
 gives a concise, self-contained proof of what is true and what is not. First,
-Bitcoin and Ethereum signatures (`ECDSA` and Schnorr) are not broken, and
-unspent hashed addresses (`P2WPKH`) expose no public key on-chain at all.
-Second, any passively observed public key *P*<sub>pub</sub> := [*x*]*G* requires
-√(π*n* / 12) ≈ 2<sup>127.03</sup> group operations to invert; three-term
-endomorphism splits collapse identically to two terms. Third, the ~2<sup>83</sup>
-figure comes from smooth divisors of *n* − 1 in the multiplicative scalar group
-ℤ<sub>*n*</sub><sup>*</sup>, and applies only when a protocol supplies nonlinear
-powers [*x*<sup>*d*</sup>]*G* (degree-*d* ceremony tuples at 2<sup>82.83</sup>
-operations or raw unhashed static-`ECDH` oracles at 2<sup>85.39</sup> work), or
-under generic 2<sup>84.69</sup> universal-generator precomputation.
+Bitcoin and Ethereum signatures (`ECDSA` and Schnorr) are not broken: unspent
+hashed addresses (`P2WPKH`) expose no public key on-chain, and Taproot (`P2TR`)
+outputs expose only a tweaked key. Second, any passively observed public key
+*P*<sub>pub</sub> := [*x*]*G* requires √(π*n* / 12) ≈ 2<sup>127.03</sup> group
+operations to invert; three-term endomorphism splits collapse identically to two
+terms. Third, the ~2<sup>83</sup> figure comes from smooth divisors of *n* − 1
+in the multiplicative scalar group ℤ<sub>*n*</sub><sup>*</sup>, and applies only
+when a protocol supplies nonlinear powers [*x*<sup>*d*</sup>]*G* (degree-*d*
+ceremony tuples at 2<sup>82.83</sup> scalar multiplications or raw unhashed
+static-`ECDH` oracles at 2<sup>85.39</sup> combined work), or under generic
+2<sup>84.69</sup> universal-generator precomputation (which costs ~2<sup>169</sup>
+offline work to build).
 
 ## 1. The Short Answer
 
@@ -29,17 +41,21 @@ under generic 2<sup>84.69</sup> universal-generator precomputation.
    to form [*x*<sup>2</sup>]*G* or [*x*<sup>*d*</sup>]*G*, so the factorization
    of *n* − 1 cannot be engaged.
 2. **Single-use addresses and passive keys retain 2<sup>127.03</sup> security.**
-   Unspent `P2WPKH` outputs publish only a 160-bit hash of *P*<sub>pub</sub>,
-   revealing no curve point prior to spending. Once *P*<sub>pub</sub> is public,
-   `secp256k1`'s 6-fold symmetry trims Pollard's rho search by √6, from
-   2<sup>128.33</sup> to 2<sup>127.03</sup> operations, and goes no further.
-3. **The ~2<sup>83</sup> bound requires protocol leverage or 2<sup>84.7</sup>
+   Unspent `P2WPKH` outputs publish only a 160-bit hash of *P*<sub>pub</sub>;
+   Taproot (`P2TR`) outputs expose a tweaked key directly on-chain and retain
+   the same 2<sup>127.03</sup> passive bound. Once *P*<sub>pub</sub> is public,
+   generic negation and `secp256k1`'s 3-fold endomorphism together give a 6-fold
+   symmetry that trims Pollard's rho search by √6, from 2<sup>128.33</sup> to
+   2<sup>127.03</sup> group operations, and goes no further.
+3. **The ~2<sup>83</sup> bound requires protocol leverage or ~2<sup>169</sup>
    precomputation.** Complexity drops near 2<sup>83</sup> only if (a) public
    parameters expose power tuples (*G*, [*x*]*G*, ..., [*x*<sup>*d*</sup>]*G*)
-   (2<sup>82.83</sup> ops at *d* ≈ 2<sup>87.76</sup>), (b) an unhashed oracle
-   returns the raw point `Oracle_x(Q) := [x]Q` across 2<sup>83.76</sup>
-   sequential calls (2<sup>85.39</sup> total work, halted at call 1 by hashing),
-   or (c) an attacker builds an *S* = *T* ≈ 2<sup>84.69</sup> lookup table on *G*.
+   (2<sup>82.83</sup> scalar multiplications at *d* ≈ 2<sup>87.76</sup>;
+   realistic *d* ≤ 2<sup>28</sup> ceremonies stay at 2<sup>115.95</sup>), (b) an
+   unhashed oracle returns the raw point `Oracle_x(Q) := [x]Q` across
+   2<sup>83.76</sup> sequential calls (2<sup>85.39</sup> combined work, halted
+   at call 1 by hashing), or (c) an attacker builds an *S* = *T* ≈ 2<sup>84.69</sup>
+   lookup table on *G* (costing ~2<sup>169</sup> offline operations).
 
 ## 2. Two Groups, Not One: Curve Points vs. Scalars
 
@@ -78,7 +94,7 @@ trimming Pollard's rho from √(π*n* / 2) ≈ 2<sup>128.33</sup> to
   restricting |*k*<sub>*i*</sub>| < 2<sup>83</sup> covers fewer than
   2<sup>170</sup> keys (< 2<sup>−86</sup> of ℤ<sub>*n*</sub>).
 - Furthermore, `p - n = 0x14551231950B75FC4402DA1722FC9BAEE` ≠ 0 (non-anomalous)
-  and `ord_n(p) = (n - 1) / 6` ≈ 2<sup>253.42</sup> (pairing-ineligible).
+  and embedding degree `k := ord_n(p) = (n - 1) / 6` ≈ 2<sup>253.42</sup> (pairing-resistant).
 
 ## 4. Unconditional Factorization of *n* − 1 (Exact Lucas Walk-Through)
 
@@ -110,26 +126,22 @@ are prime, where:
 | *n* | 2<sup>6</sup> · 3 · 149 · 631 · *P*<sub>57</sub> · *P*<sub>68</sub> · *P*<sub>109</sub> | `7` | `2, 3, 4, 6` (`q = 2`); `5` (`q = 3`) |
 
 ```python
+import math
 n = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141
-P57 = 107361793816595537
-P68 = 174723607534414371449
-P109 = 341948486974166000522343609283189
-Q95 = 29047611873442575647497758179
-
-assert n - 1 == (2**6) * 3 * 149 * 631 * P57 * P68 * P109
-
-def lucas_prime(N, prime_factors, a):
-    assert N > 2 and pow(a, N - 1, N) == 1
-    for q in prime_factors:
-        assert (N - 1) % q == 0 and pow(a, (N - 1) // q, N) != 1
-    return True
-
-assert lucas_prime(Q95,  [2, 293, 305873, 545358713, 297159362677], a=2)
-assert lucas_prime(P57,  [2, 16699, 85831, 4681609], a=3)
-assert lucas_prime(P68,  [2, 17, 59, 4051, 120233, 44706919], a=3)
-assert lucas_prime(P109, [2, 3, 109, Q95], a=2)
-assert lucas_prime(n,    [2, 3, 149, 631, P57, P68, P109], a=7)
-print("Verified: n-1 factorization and primality of all factors.")
+P57, P68 = 107361793816595537, 174723607534414371449
+P109, Q95 = 341948486974166000522343609283189, 29047611873442575647497758179
+ok = {2, 3, 17, 59, 109, 149, 293, 631, 4051, 16699, 85831, 120233, 305873, 4681609, 44706919, 545358713, 297159362677}
+assert all(q == 2 or (q > 2 and q % 2 and all(q % d for d in range(3, math.isqrt(q) + 1, 2))) for q in ok)
+def lucas(N, facs, a):
+    assert N > 2 and math.prod(q**e for q, e in facs) == N - 1 and pow(a, N - 1, N) == 1
+    assert all(e >= 1 and q in ok and pow(a, (N - 1) // q, N) != 1 for q, e in facs)
+    ok.add(N)
+lucas(Q95,  [(2,1), (293,1), (305873,1), (545358713,1), (297159362677,1)], 2)
+lucas(P57,  [(2,4), (16699,1), (85831,1), (4681609,1)], 3)
+lucas(P68,  [(2,3), (17,1), (59,1), (4051,1), (120233,1), (44706919,1)], 3)
+lucas(P109, [(2,2), (3,3), (109,1), (Q95,1)], 2)
+lucas(n,    [(2,6), (3,1), (149,1), (631,1), (P57,1), (P68,1), (P109,1)], 7)
+print("Verified: unconditional Pratt-Lucas proof for n and all 7 factors of n-1.")
 ```
 
 ## 5. Exactly When Security Drops Near 2<sup>83</sup>
@@ -144,47 +156,59 @@ P_d = [(7^d)^u_0]G,        [7^(-u_0)]P_pub = [(7^M)^v]G
 
 Here *g*<sub>*d*</sub> := 7<sup>*d*</sup> mod *n* generates a subgroup of size *M*
 and ζ<sub>*d*</sub> := 7<sup>*M*</sup> mod *n* generates a subgroup of size *d*, so
-plain baby-step giant-step already recovers *u*<sub>0</sub> and then *v* in
-√*M* + √*d* group operations without using μ<sub>6</sub> (2<sup>84.12</sup> at
-*d* ≈ 2<sup>87.76</sup>). Optionally folding each stage by the symmetries of
-μ<sub>6</sub> that stay inside each subgroup, namely *w*<sub>1</sub> := gcd(6, *M*)
-and *w*<sub>2</sub> := gcd(6, *d*) in {1, 2, 3, 6}, divides the two search spaces
-by *w*<sub>1</sub> and *w*<sub>2</sub> and trims the step count to
-√(*M* / *w*<sub>1</sub>) + √(*d* / *w*<sub>2</sub>):
+plain baby-step giant-step recovers *u*<sub>0</sub> and *v* in the standard
+lower-bound metric √*M* + √*d* *scalar multiplications* (2<sup>84.12</sup> at
+*d* ≈ 2<sup>87.76</sup>). Folding by the μ<sub>6</sub> symmetries inside each
+subgroup, *w*<sub>1</sub> := gcd(6, *M*) and *w*<sub>2</sub> := gcd(6, *d*) in
+{1, 2, 3, 6}, trims this to √(*M* / *w*<sub>1</sub>) + √(*d* / *w*<sub>2</sub>)
+with zero extra queries. Because each Cheon step multiplies by a 256-bit scalar
+rather than doing one point addition, BSGS constants (1.5×–2×) and curve
+additions add ~6–9 bits in raw EC operations.
 
 1. **Public [*x*<sup>*i*</sup>]*G* ceremony tuples (`Strong-DH`):**
    *d* = 2<sup>4</sup> · 149 · 631 · *P*<sub>68</sub> ≈ 2<sup>87.76</sup>
    (*w*<sub>1</sub> = 6, *w*<sub>2</sub> = 2) recovers *x* in **2<sup>82.83</sup>**
-   group operations (2<sup>82.33</sup> at *d* ≈ 2<sup>88.76</sup>, and global
-   minimum **2<sup>64.12</sup>** at *d* = 2<sup>3</sup> · *P*<sub>57</sub> · *P*<sub>68</sub> ≈ 2<sup>126.82</sup>).
+   scalar multiplications (2<sup>82.33</sup> at *d* ≈ 2<sup>88.76</sup>, global
+   floor **2<sup>64.12</sup>** at *d* = 2<sup>3</sup> · *P*<sub>57</sub> · *P*<sub>68</sub> ≈ 2<sup>126.82</sup>;
+   practical ceremonies with *d* ≤ 2<sup>28</sup> stay at 2<sup>115.95</sup>).
 2. **Raw static-`ECDH` oracle (`Oracle_x(Q) := [x]Q`):**
    Chaining *d* − 1 calls at *d* = 149 · 631 · *P*<sub>68</sub> ≈ 2<sup>83.76</sup>
    (*w*<sub>1</sub> = 6, *w*<sub>2</sub> = 1) costs 2<sup>83.76</sup> sequential
-   queries plus 2<sup>84.83</sup> group operations (**2<sup>85.39</sup>** total
-   work). At 1,000 wallet calls per second, 2<sup>83.76</sup> sequential calls
-   would take 5.21 × 10<sup>14</sup> years (37,700 times the age of the universe),
+   queries plus 2<sup>84.83</sup> offline scalar multiplications (**2<sup>85.39</sup>**
+   combined work). At 1,000 wallet calls per second, 2<sup>83.76</sup> sequential
+   calls would take 5.21 × 10<sup>14</sup> years (37,700× the age of the universe),
    and hashing [*x*]*Q* via `HKDF` inside the wallet stops chaining at call 1.
 3. **Universal-*G* preprocessing:** Storing *S* distinguished μ<sub>6</sub>-orbit
    chains on *G* solves individual keys in *T* ≈ √(π*n* / (12*S*)) steps, giving
-   **_S_ = _T_ ≈ 2<sup>84.69</sup>** at balanced space and time.
+   ***S* = *T* ≈ 2<sup>84.69</sup>** (requiring *P* ≈ *ST* ≈ 2<sup>169.4</sup>
+   offline group operations to build).
 
 ## 6. Practical Perspective and Guidance
 
-| Curve | Passive [*x*]*G* | Twist Off | Static-DH | Strong-DH (*d* ≤ 2<sup>88</sup>) | Structure of *n* − 1 or ℓ − 1 |
+Table 1 compares three 256-bit curves under uniform metrics: automorphism-folded
+Pollard's rho (√(π*N* / (2*w*))) for passive and *x*-only twist bounds—note that
+`secp256k1`'s quadratic twist retains *j* = 0 and μ<sub>6</sub> symmetry
+(√(π*P*<sub>220</sub> / 12) = 2<sup>108.67</sup>), whereas skipping affine
+(*x*, *y*) curve checks opens full invalid-curve key recovery—and bare
+√(*M* / *w*<sub>1</sub>) + √(*d* / *w*<sub>2</sub>) scalar multiplications across
+*n* ± 1 (ℓ ± 1) for Cheon. `Curve25519`'s 2<sup>90.0</sup> bound arises from
+ℓ + 1 rather than ℓ − 1.
+
+| Curve | Passive [*x*]*G* | *x*-Twist | Static-DH | Strong-DH (*d* ≤ 2<sup>88</sup>) | Structure (*n* ± 1 or ℓ ± 1) |
 | :-- | :--: | :--: | :--: | :--: | :-- |
-| `secp256k1` | `127.03b` | `109.63b` | `85.39b` | `82.83b` (`64.1b` fl.) | `39` divs in [2<sup>78</sup>, 2<sup>91.4</sup>]; × *P*<sub>109</sub> |
-| `NIST P-256` | `127.83b` | `120.45b` | `85.92b` | `83.52b` (`64.5b` fl.) | `40b`-smooth to 2<sup>164.9</sup>; × *P*<sub>92</sub> |
-| `Curve25519` | `125.83b` | `125.83b` | `90.3b` | `90.3b` (`68.8b` fl.) | ℓ − 1 = 2<sup>2</sup> · 3 · 11 · *P*<sub>108</sub> · *P*<sub>138</sub> |
+| `secp256k1` | `127.03b` | `108.67b` | `85.39b` | `82.83b` (`64.1b` fl.) | *n*−1: `39` divs in [2<sup>78</sup>, 2<sup>91.35</sup>]; × *P*<sub>109</sub> |
+| `NIST P-256` | `127.83b` | `120.28b` | `85.92b` | `83.52b` (`64.5b` fl.) | *n*−1: `40b`-smooth to 2<sup>164.9</sup>; × *P*<sub>92</sub> |
+| `Curve25519` | `125.83b` | `125.83b` | `90.0b` | `90.0b` (`68.8b` fl.) | ℓ−1: 132·*P*<sub>108</sub>·*P*<sub>138</sub>; ℓ+1: 7210·*P*<sub>60</sub>·*P*<sub>180</sub> |
 
 | Usage Pattern | Status | Bits | Practical Takeaway |
 | :-- | :--: | :--: | :-- |
-| Single-use Bitcoin (`P2WPKH`) | Safe | `127.03b` | Key hashed while unspent; immune to *n* − 1 and precomputation. |
+| Single-use hashed (`P2WPKH`) | Safe | `127.03b` | Key hashed while unspent; immune to *n* − 1 and precomputation. |
 | Standard `ECDSA` / Schnorr | Safe | `127.03b` | Linear ops cannot form [*x*<sup>*d*</sup>]*G*; 3-term `GLV` collapses to rank 2. |
 | Hashed `ECDH` (`HKDF`) | Safe | `127.03b` | Returning a hash digest instead of [*x*]*Q* stops chaining at step 1. |
-| Reused on-chain public keys | Safe now | `127b` (`84.7b` TP) | Classically safe today; rotate cold keys to avoid precomputation. |
-| Raw `Oracle_x(Q) = [x]Q` API | Avoid | `85.39b` | Allows chaining; skipping curve checks leaks keys on invalid points. |
-| Degree-*d* [*s*<sup>*i*</sup>]*G* ceremonies | Avoid | `82.8 -> 64.1b` | Needs `0` queries; drops to 2<sup>64.12</sup> near *d* ≈ 2<sup>126.82</sup>. |
-| Biased `ECDSA` nonce *k* | Real risk | `0b` (`< 1 s`) | Real-world thefts come from `PRNG` bias; always use `RFC 6979`. |
+| Exposed keys (reused, `P2TR`) | Safe now | `127b` (`84.7b`*) | Classically safe today; \*table needs ~2<sup>169</sup> offline work to build. |
+| Raw `Oracle_x(Q) = [x]Q` API | Avoid | `85.39b` | Enables chaining; skipping affine checks leaks full keys (`0b`). |
+| Degree-*d* [*x*<sup>*i*</sup>]*G* ceremonies | Avoid | `82.8 -> 64.1b` | `0` queries; practical *d* ≤ 2<sup>28</sup> stays `116b` (`64.1b` near 2<sup>126.8</sup>). |
+| Biased `ECDSA` nonce *k* | Real risk | `0b` (`< 1 s`) | Real-world thefts come from `PRNG` bias; use `RFC 6979` `[Por13]`. |
 
 ## Rendered Pages of the 4-Page Paper
 
@@ -216,7 +240,15 @@ by *w*<sub>1</sub> and *w*<sub>2</sub> and trims the step count to
   Trans. Inf. Theory 24 (1978), 106–110.
 - **`[Pol78]`** J. M. Pollard, *Monte Carlo Methods for Index Computation
   (mod p)*, Math. Comp. 32 (1978), 918–924.
+- **`[Por13]`** T. Pornin, *Deterministic Usage of the Digital Signature
+  Algorithm (DSA) and Elliptic Curve Digital Signature Algorithm (ECDSA)*,
+  RFC 6979, IETF, 2013.
 - **`[SEC2]`** Certicom Research, *SEC 2: Recommended Elliptic Curve Domain
   Parameters*, Version 2.0, Standards for Efficient Cryptography, 2010.
 - **`[Sha71]`** D. Shanks, *Class Number, a Theory of Factorization, and
   Genera*, Proc. Symp. Pure Math. 20 (1971), 415–440.
+
+## License
+
+- **Verification code** (`verify_lucas.py`, `verify_secp256k1_2pow83_audit.cpp`): [MIT License](./LICENSE).
+- **Security note, text, and figures** (`secp256k1_2pow83_security_note.{tex,pdf}`, `README.md`, `figures/*`): [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
