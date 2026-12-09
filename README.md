@@ -22,12 +22,14 @@ A recurring claim holds that the elliptic curve `secp256k1` offers only around
 gives a concise, self-contained proof of what is true and what is not. First,
 Bitcoin and Ethereum signatures (`ECDSA` and Schnorr) are not broken: unspent
 hashed addresses (`P2WPKH`) expose no public key on-chain, and Taproot (`P2TR`)
-outputs expose only a tweaked key. Second, any passively observed public key
-*P*<sub>pub</sub> := [*x*]*G* requires √(π*n* / 12) ≈ 2<sup>127.03</sup> group
-operations to invert; three-term endomorphism splits collapse identically to two
-terms. Third, the ~2<sup>83</sup> figure comes from smooth divisors of *n* − 1
-in the multiplicative scalar group ℤ<sub>*n*</sub><sup>*</sup>, and applies only
-when a protocol supplies nonlinear powers [*x*<sup>*d*</sup>]*G* (degree-*d*
+outputs expose only a tweaked key. Second, under all known classical attacks (setting aside large-scale quantum
+computers), any passively observed public key *P*<sub>pub</sub> := [*x*]*G*
+requires √(π*n* / 12) ≈ 2<sup>127.03</sup> group operations to invert;
+three-term endomorphism splits collapse identically to two terms. Third, under
+known classical algorithms, the ~2<sup>83</sup> figure comes from smooth
+divisors of *n* − 1 in the multiplicative scalar group
+ℤ<sub>*n*</sub><sup>*</sup>, and applies only when a protocol supplies nonlinear
+powers [*x*<sup>*d*</sup>]*G* (degree-*d*
 ceremony tuples at 2<sup>82.83</sup> scalar multiplications or raw unhashed
 static-`ECDH` oracles at 2<sup>85.39</sup> combined work), or under generic
 2<sup>84.69</sup> universal-generator precomputation (which costs ~2<sup>169</sup>
@@ -46,10 +48,11 @@ offline work to build).
    the same 2<sup>127.03</sup> passive bound. Once *P*<sub>pub</sub> is public,
    generic negation and `secp256k1`'s 3-fold endomorphism together give a 6-fold
    symmetry that trims Pollard's rho search by √6, from 2<sup>128.33</sup> to
-   2<sup>127.03</sup> group operations, and goes no further.
+   2<sup>127.03</sup> group operations, and no known classical single-key attack
+   goes further.
 3. **The ~2<sup>83</sup> bound requires protocol leverage or ~2<sup>169</sup>
-   precomputation.** Complexity drops near 2<sup>83</sup> only if (a) public
-   parameters expose power tuples (*G*, [*x*]*G*, ..., [*x*<sup>*d*</sup>]*G*)
+   precomputation.** Under known classical algorithms, complexity drops near
+   2<sup>83</sup> only if (a) public parameters expose power tuples (*G*, [*x*]*G*, ..., [*x*<sup>*d*</sup>]*G*)
    (2<sup>82.83</sup> scalar multiplications at *d* ≈ 2<sup>87.76</sup>;
    realistic *d* ≤ 2<sup>28</sup> ceremonies stay at 2<sup>115.95</sup>), (b) an
    unhashed oracle returns the raw point `Oracle_x(Q) := [x]Q` across
@@ -84,7 +87,8 @@ with λ<sup>3</sup> ≡ 1 (mod *n*), λ ≠ 1. Combined with negation
 −*P* = (*x*<sub>*P*</sub>, −*y*<sub>*P*</sub>), each non-zero point lies in a
 6-point orbit under μ<sub>6</sub> := {±1, ±λ, ±λ<sup>2</sup>} ⊂ ℤ<sub>*n*</sub><sup>*</sup>,
 trimming Pollard's rho from √(π*n* / 2) ≈ 2<sup>128.33</sup> to
-√(π*n* / 12) ≈ 2<sup>127.03</sup>.
+√(π*n* / 12) ≈ 2<sup>127.03</sup>, with no known classical single-key attack
+going further.
 
 **Theorem 1 (Passive Single-Key Safety).**
 - Every three-term decomposition

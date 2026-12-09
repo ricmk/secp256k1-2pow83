@@ -5,4 +5,5 @@
 *.ps
 *.synctex.gz
 verify_secp256k1_2pow83_audit
+verify_audit
 .DS_Store
